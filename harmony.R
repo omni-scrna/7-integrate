@@ -21,7 +21,12 @@ p <- add_base_args(p)                    # --output_dir, --name
 p <- add_stage_args(p, "INTG8")     # the stage I/O contract
 # your own method params — argparser directly (its add_argument requires `help`):
 p <- add_argument(p, "--theta", type = "numeric", help = "theta parameter")
-args <- parse_args(p)                    # argparser's own parser
+args <- parse_args_outputs(p)            # argparser, minus --output id=PATH (api 0.8)
+
+props <- yaml::read_yaml(args$properties_info)
+if (is.null(props$batch_var) || props$batch_var == "")
+  stop("batch_var is required in properties_info for integration")
+args$batch_variable <- props$batch_var
 
 # logging
 cat(sprintf("Full command: %s\n", paste(commandArgs(trailingOnly = FALSE), collapse = " ")))
@@ -75,7 +80,7 @@ main <- function() {
   ) 
 
   colnames(corrected) <- paste0("corrected_dim", seq_len(ncol(corrected)))
-  out <- file.path(args$output_dir, paste0(args$name, "_corrected.tsv"))
+  out <- output_path(args, "corrected_tsv", "_corrected.tsv")
   fwrite(data.table(cell_id = rownames(corrected), corrected), out, sep = "\t",
     quote = FALSE, row.names = FALSE)
   cat(sprintf("  wrote: %s\n", out))
