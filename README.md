@@ -11,23 +11,33 @@ pixi run check
 
 ## Usage
 
+Arguments are parsed with [obkit](https://github.com/omnibenchmark/obkit)
+(`r-obkit`), omnibenchmark api 0.8.0. Run from the module root; inputs come from
+the INTG8 stage schema (`src/common/schema/INTG8.json`), the output path from
+`--output corrected_tsv=PATH`, and `--theta` is required. The batch column is
+`batch_var` in `--properties_info`.
+
 ```bash
 Rscript harmony.R \
-  --output_dir out/ \
-  --name sc-mix_filter-type_manual_... \
-  --pcas.tsv path/to/sc-mix_pcas.tsv \
-  --rawdata.h5ad path/to/sc-mix.h5ad \
-  --batch_variable Sample \
-  --theta 2
+  --embedding_tsv path/to/pc_exact_embedding.tsv \
+  --loadings_tsv path/to/pc_exact_loadings.tsv \
+  --normalized_selected_h5 path/to/normalized_selected.h5 \
+  --rawdata_h5ad path/to/be1.h5ad \
+  --properties_info path/to/be1_properties.yaml \
+  --theta 2 \
+  --output corrected_tsv=out/in_harmony_corrected.tsv
 ```
+
+`--loadings_tsv` and `--normalized_selected_h5` are part of the stage contract
+but not read.
 
 ## Output
 
-TSV file `{output_dir}/{name}_hmny_corrected.tsv` with the same layout as the PCA input (this should be fixed)
+`corrected_tsv`: the corrected embedding, one row per cell.
 
 ```
-cell_id    hmny1    hmny2   ...  hmny50
-AAACCT...  0.312   -1.045   ...  0.008
+cell_id    corrected_dim1  corrected_dim2  ...  corrected_dim50
+AAACCT...  0.312           -1.045          ...  0.008
 ```
 
 ## Entrypoints
