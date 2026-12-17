@@ -1,9 +1,10 @@
 #!/usr/bin/env Rscript
 # Harmony batch correction module for omnibenchmark.
 #
-# Reads uncorrected embeddings (embedding.tsv) and batch labels from the obs
-# group of rawdata.h5ad (without loading the count matrix), runs Harmony,
-# and writes corrected embeddings in the same TSV layout as the input.
+# Reads uncorrected embeddings (embedding_tsv) and batch labels from the obs
+# group of rawdata_h5ad (without loading the count matrix), with the batch
+# column named by properties_info's batch_var; runs Harmony, and writes the
+# corrected embedding (cell_id + corrected_dim1..k) to corrected_tsv.
 
 suppressPackageStartupMessages({
   library(harmony)
@@ -11,35 +12,27 @@ suppressPackageStartupMessages({
   library(data.table)
   library(magrittr)
   library(yaml)
+  library(obkit)
 })
 
-
-# arg parsing
-source("src/common/cli.R")
-p <- arg_parser("INTG8 module")
-p <- add_base_args(p)                    # --output_dir, --name
-p <- add_stage_args(p, "INTG8")     # the stage I/O contract
-# your own method params — argparser directly (its add_argument requires `help`):
-p <- add_argument(p, "--theta", type = "numeric", help = "theta parameter")
-args <- parse_args_outputs(p)            # argparser, minus --output id=PATH (api 0.8)
+# Inputs from the INTG8 stage schema; only embedding_tsv, rawdata_h5ad and
+# properties_info are read (loadings_tsv and normalized_selected_h5 are passed
+# by the stage but unused here).
+#   theta  Harmony diversity penalty (higher = more correction); no default
+args <- cli_schema("src/common/schema/INTG8.json") |>
+  cli_params(theta = "numeric") |>
+  cli_outputs("corrected_tsv") |>
+  cli_parse()
+print_cmdline()
+print_args(args)
 
 props <- yaml::read_yaml(args$properties_info)
 if (is.null(props$batch_var) || props$batch_var == "")
   stop("batch_var is required in properties_info for integration")
 args$batch_variable <- props$batch_var
 
-# logging
-cat(sprintf("Full command: %s\n", paste(commandArgs(trailingOnly = FALSE), collapse = " ")))
-cat(sprintf("LOG: command line args\n----------------------------------\n"))
-for (i in 1:length(args)) {
-  cat(sprintf("  %s: %s\n", names(args)[i], args[[i]]))
-}
-cat(sprintf("----------------------------------\n"))
-
 
 main <- function() {
-  dir.create(args$output_dir, showWarnings = FALSE, recursive = TRUE)
-
   batch_variable <- args$batch_variable
   cat(sprintf("  batch_variable (from properties.info): %s\n", batch_variable))
 
@@ -80,7 +73,7 @@ main <- function() {
   ) 
 
   colnames(corrected) <- paste0("corrected_dim", seq_len(ncol(corrected)))
-  out <- output_path(args, "corrected_tsv", "_corrected.tsv")
+  out <- args$outputs[["corrected_tsv"]]
   fwrite(data.table(cell_id = rownames(corrected), corrected), out, sep = "\t",
     quote = FALSE, row.names = FALSE)
   cat(sprintf("  wrote: %s\n", out))
