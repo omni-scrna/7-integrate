@@ -18,9 +18,11 @@ suppressPackageStartupMessages({
 # Inputs from the INTG8 stage schema; only embedding_tsv, rawdata_h5ad and
 # properties_info are read (loadings_tsv and normalized_selected_h5 are passed
 # by the stage but unused here).
-#   theta  Harmony diversity penalty (higher = more correction); no default
+#   theta        Harmony diversity penalty (higher = more correction); no default
+#   random_seed  set.seed() before RunHarmony(): its k-means initialization of
+#                the cluster centroids is random; no default
 args <- cli_schema("src/common/schema/INTG8.json") |>
-  cli_params(theta = "numeric") |>
+  cli_params(theta = "numeric", random_seed = "integer") |>
   cli_outputs("corrected_tsv") |>
   cli_parse()
 print_cmdline()
@@ -64,6 +66,7 @@ main <- function() {
     batch_variable, length(unique(meta_dt_filt$batch)),
     paste(unique(meta_dt_filt$batch), collapse = ", "))) 
 
+  set.seed(args$random_seed)
   corrected <- RunHarmony(
     data_mat   = embedding,
     meta_data  = data.frame(meta_dt_filt),
